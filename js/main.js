@@ -50,7 +50,8 @@
     $$('[data-count]').forEach(el => io.observe(el));
   }
 
-  // lead form (no backend yet: validate, then open a prefilled email)
+  // lead form -> Google Sheet
+  const SHEET_URL = 'DAN_URL_APPS_SCRIPT_VAO_DAY';
   const form = $('#lead-form'), note = $('#form-note');
   form.addEventListener('submit', e => {
     e.preventDefault();
@@ -65,11 +66,20 @@
       note.classList.add('bad');
       return;
     }
-    const body = `Họ tên: ${name}\nSĐT: ${phone}\nNgành cần tuyển: ${f.get('need')}\nNội dung: ${f.get('msg') || '(không có)'}`;
-    location.href = `mailto:lienhe@nhanlucviet.vn?subject=${encodeURIComponent('Yêu cầu tuyển dụng từ ' + name)}&body=${encodeURIComponent(body)}`;
-    note.textContent = `Cảm ơn ${name}. Chúng tôi sẽ gọi lại số ${phone} trong 30 phút làm việc.`;
-    note.classList.add('ok');
-    form.reset();
+    const btn = form.querySelector('button[type=submit]');
+    btn.disabled = true;
+    // ghi vào Google Sheet qua Apps Script (xem docs/05-google-sheet.md)
+    fetch(SHEET_URL, {method: 'POST', mode: 'no-cors', body: new URLSearchParams({name, phone, need: f.get('need'), msg: f.get('msg') || ''})})
+      .then(() => {
+        note.textContent = `Cảm ơn ${name}. Chúng tôi sẽ gọi lại số ${phone} trong 30 phút làm việc.`;
+        note.classList.add('ok');
+        form.reset();
+      })
+      .catch(() => {
+        note.textContent = 'Gửi chưa được, vui lòng thử lại hoặc gọi hotline.';
+        note.classList.add('bad');
+      })
+      .finally(() => { btn.disabled = false; });
   });
 })();
 
